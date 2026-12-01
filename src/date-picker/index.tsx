@@ -173,6 +173,11 @@ function DatePicker({
         previousFocusRef.current = null;
       }}>
       <Heading id={titleId} className={styles.calendarDlgHeader}>{title}</Heading>
+      <p className={styles.keyboardHelp}>
+        좌우 화살표로 하루씩, 위아래 화살표로 한 주씩 이동<br />
+        Home은 주의 첫날, End는 마지막 날로 이동<br />
+        Enter 또는 Space로 선택, ESC로 닫기
+      </p>
       <div className={styles.calendar}>
         <div className={styles.calendarHeader}>
           <div className={styles.calendarPagination}>
@@ -194,35 +199,36 @@ function DatePicker({
         {mode === "range" && <p className={styles.selectionHint} role="status">
           {selectionType === "startDate" ? "시작 날짜를 선택하세요" : selectionType === "endDate" ? "종료 날짜를 선택하세요" : "날짜를 선택하면 새 범위를 시작합니다. 수정하려면 위의 날짜를 누르세요"}
         </p>}
-        <div className={styles.dateGrid} role="grid" aria-labelledby={monthId} aria-multiselectable={mode === "range" || undefined}>
-          <div className={cx("row", "headers")} role="row">
-            {weekdays.map(day => <div key={day} className={styles.dateCell} role="columnheader" aria-label={`${day}요일`}>{day}</div>)}
+        <div role="application" aria-label="날짜 탐색" className={styles.dateNavigation}>
+          <div className={styles.dateGrid} role="grid" aria-labelledby={monthId} aria-multiselectable={mode === "range" || undefined}>
+            <div className={cx("row", "headers")} role="row">
+              {weekdays.map(day => <div key={day} className={styles.dateCell} role="columnheader" aria-label={`${day}요일`}>{day}</div>)}
+            </div>
+            {Array.from({ length: weekCount }, (_, week) => <div key={week} className={styles.row} role="row">
+              {Array.from({ length: 7 }, (_, column) => {
+                const date = gridStart.add(week * 7 + column, "day");
+                const key = date.format("YYYY-MM-DD");
+                const disabled = date.isBefore(minimumDate, "day") || date.isAfter(maximumDate, "day");
+                const endpoint = date.isSame(startDate, "day") || date.isSame(endDate, "day");
+                const selected = inRange(date);
+                const left = column > 0 && inRange(date.subtract(1, "day"));
+                const right = column < 6 && inRange(date.add(1, "day"));
+                const above = week > 0 && inRange(date.subtract(7, "day"));
+                const below = week < weekCount - 1 && inRange(date.add(7, "day"));
+                return <div key={key} role="gridcell" aria-colindex={column + 1} aria-selected={endpoint || selected}
+                  className={cx("dateCell", { inRange: selected, roundTopLeft: selected && !left && !above, roundTopRight: selected && !right && !above,
+                    roundBottomLeft: selected && !left && !below, roundBottomRight: selected && !right && !below })}>
+                  <button type="button" data-date={key} ref={key === activeKey ? activeButtonRef : undefined} tabIndex={key === activeKey ? 0 : -1}
+                    aria-label={dateFormatter.format(date.toDate())} aria-disabled={disabled} aria-current={date.isSame(dayjs(), "day") ? "date" : undefined}
+                    className={cx({ outDate: !date.isSame(activeDate, "month") || disabled, startDate: date.isSame(startDate, "day"), endDate: date.isSame(endDate, "day") })}
+                    onKeyDown={event => moveWithKeyboard(event, date)} onClick={() => selectDate(date)}>
+                    <span className={cx("date", { selected: endpoint })}>{date.date()}</span>
+                  </button>
+                </div>;
+              })}
+            </div>)}
           </div>
-          {Array.from({ length: weekCount }, (_, week) => <div key={week} className={styles.row} role="row">
-            {Array.from({ length: 7 }, (_, column) => {
-              const date = gridStart.add(week * 7 + column, "day");
-              const key = date.format("YYYY-MM-DD");
-              const disabled = date.isBefore(minimumDate, "day") || date.isAfter(maximumDate, "day");
-              const endpoint = date.isSame(startDate, "day") || date.isSame(endDate, "day");
-              const selected = inRange(date);
-              const left = column > 0 && inRange(date.subtract(1, "day"));
-              const right = column < 6 && inRange(date.add(1, "day"));
-              const above = week > 0 && inRange(date.subtract(7, "day"));
-              const below = week < weekCount - 1 && inRange(date.add(7, "day"));
-              return <div key={key} role="gridcell" aria-colindex={column + 1} aria-selected={endpoint || selected}
-                className={cx("dateCell", { inRange: selected, roundTopLeft: selected && !left && !above, roundTopRight: selected && !right && !above,
-                  roundBottomLeft: selected && !left && !below, roundBottomRight: selected && !right && !below })}>
-                <button type="button" data-date={key} ref={key === activeKey ? activeButtonRef : undefined} tabIndex={key === activeKey ? 0 : -1}
-                  aria-label={dateFormatter.format(date.toDate())} aria-disabled={disabled} aria-current={date.isSame(dayjs(), "day") ? "date" : undefined}
-                  className={cx({ outDate: !date.isSame(activeDate, "month") || disabled, startDate: date.isSame(startDate, "day"), endDate: date.isSame(endDate, "day") })}
-                  onKeyDown={event => moveWithKeyboard(event, date)} onClick={() => selectDate(date)}>
-                  <span className={cx("date", { selected: endpoint })}>{date.date()}</span>
-                </button>
-              </div>;
-            })}
-          </div>)}
         </div>
-        <p className={styles.keyboardHelp}>방향키로 날짜를 이동하고 Enter 또는 Space로 선택하세요. Home·End는 주의 처음·끝, Page Up·Down은 월, Shift와 함께 누르면 연도를 이동합니다. Escape(ESC)로 닫습니다.</p>
       </div>
       <button type="button" className={styles.btnDlgClose} aria-label={`${title} 닫기`} onClick={() => setOpen(false)}><FaX aria-hidden="true" /></button>
     </dialog>

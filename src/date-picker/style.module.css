@@ -14,9 +14,8 @@
   border: none;
   display: grid;
   box-shadow: 0 0 0.3em 0.1em rgb(0 0 0 / 0.2);
-  grid-template-rows: auto auto;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "hd close" "cd cd";
+  grid-template-areas: "hd close" "help help" "cd cd";
   column-gap: .5rem;
   background-color: light-dark(
     var(--sand-100),
@@ -58,7 +57,7 @@
 /*|      2. calendar       |*/
 /*|------------------------|*/
 .calendar {
-  margin-top: 1.5rem;
+  margin-top: .75rem;
   display: flex;
   position: relative;
   grid-area: cd;
@@ -173,6 +172,9 @@
 }
 
 /* calendar body */
+.dateNavigation {
+  align-self: stretch;
+}
 .dateGrid {
   display: grid;
   overflow: hidden;
@@ -245,6 +247,7 @@
 }
 
 .keyboardHelp {
+  grid-area: help;
   margin: .5rem 0 0;
   font-size: .85em;
   line-height: 1.6;

@@ -9,6 +9,10 @@ export async function verifyDatePicker(page, base) {
   const result = text => page.waitForFunction(expected => document.querySelector('output')?.textContent === expected, text);
   await story('default');
   await open();
+  const navigation = dialog().getByRole('application', { name: '날짜 탐색', exact: true });
+  assert.equal(await navigation.getByRole('grid').count(), 1);
+  assert.equal(await navigation.locator('button:not([data-date]), [tabindex="0"]:not([data-date])').count(), 0);
+  assert.equal(await navigation.locator('[data-date]:focus').count(), 1);
   assert.equal(await day(15).evaluate(el => el === document.activeElement), true, 'open focuses selected date');
   assert.equal(await dialog().locator('[role="gridcell"] button[tabindex="0"]').count(), 1);
   await day(15).press('ArrowRight'); assert.equal(await day(16).evaluate(el => el === document.activeElement), true);
@@ -29,6 +33,7 @@ export async function verifyDatePicker(page, base) {
   await page.keyboard.press('PageUp');
   await page.keyboard.press('Tab');
   assert.equal(await dialog().getByRole('button', { name:'날짜 선택 닫기', exact:true }).evaluate(el => el === document.activeElement), true, 'Tab exits the date grid in one step');
+  assert.equal(await navigation.locator(':focus').count(), 0);
   await page.keyboard.press('Tab');
   assert.equal(await dialog().getByRole('button', { name:'이전 달', exact:true }).evaluate(el => el === document.activeElement), true, 'Tab stays inside dialog');
   await page.keyboard.press('Shift+Tab');
