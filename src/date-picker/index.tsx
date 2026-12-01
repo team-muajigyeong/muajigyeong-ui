@@ -61,7 +61,6 @@ function DatePicker({
   const internalController = useState(false);
   const [opened, setOpen] = modalController ?? internalController;
   const [activeDate, setActiveDate] = useState(() => startDate ?? dayjs());
-  const [visibleMonth, setVisibleMonth] = useState(() => activeDate.startOf("month"));
   const [selectionFeedback, setSelectionFeedback] = useState("");
   const [selectionType, setSelectionType] = useState<"startDate" | "endDate" | null>(
     startDate && endDate ? null : startDate ? "endDate" : "startDate",
@@ -79,7 +78,6 @@ function DatePicker({
   const minKey = minimumDate.format("YYYY-MM-DD");
   const maxKey = maximumDate.format("YYYY-MM-DD");
   const activeKey = activeDate.format("YYYY-MM-DD");
-  const visibleMonthKey = visibleMonth.format("YYYY-MM");
 
   useEffect(() => {
     const dialog = dlgRef.current;
@@ -96,7 +94,6 @@ function DatePicker({
       pendingFocus.current = initial.format("YYYY-MM-DD");
       setSelectionFeedback("");
       setActiveDate(initial);
-      setVisibleMonth(initial.startOf("month"));
       setSelectionType(boundary === "start" ? "startDate" : boundary === "end" ? (startKey ? "endDate" : "startDate") : startKey && endKey ? null : startKey ? "endDate" : "startDate");
       dialog.showModal();
     }
@@ -110,30 +107,21 @@ function DatePicker({
       activeButtonRef.current?.focus();
       pendingFocus.current = null;
     }
-  }, [opened, activeKey, visibleMonthKey]);
+  }, [opened, activeKey]);
 
-  function setDateFocus(date: Dayjs, focus = true) {
+  function moveTo(date: Dayjs, focus = true) {
     pendingFocus.current = focus ? date.format("YYYY-MM-DD") : null;
     setActiveDate(date.startOf("day"));
     // An endpoint card can target the date already in view, without causing another render.
     if (focus && date.isSame(activeDate, "day")) {
       activeButtonRef.current?.focus();
+      pendingFocus.current = null;
     }
   }
 
-  function moveTo(date: Dayjs, focus = true) {
-    setVisibleMonth(date.startOf("month"));
-    setDateFocus(date, focus);
-  }
-
-  function pagedDate(from: Dayjs, step: number, unit: "month" | "year") {
-    const targetMonth = visibleMonth.add(step, unit);
-    return targetMonth.date(Math.min(from.date(), targetMonth.daysInMonth()));
-  }
-
+  const visibleMonth = activeDate.startOf("month");
   const gridStart = visibleMonth.subtract(visibleMonth.day(), "day");
   const weekCount = Math.ceil((visibleMonth.day() + visibleMonth.daysInMonth()) / 7);
-  const gridEnd = gridStart.add(weekCount * 7 - 1, "day");
 
   function moveWithKeyboard(event: KeyboardEvent<HTMLButtonElement>, date: Dayjs) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -143,19 +131,16 @@ function DatePicker({
       case "ArrowRight": next = date.add(1, "day"); break;
       case "ArrowUp": next = date.subtract(7, "day"); break;
       case "ArrowDown": next = date.add(7, "day"); break;
-      case "Home": next = date.subtract(date.day(), "day"); break;
-      case "End": next = date.add(6 - date.day(), "day"); break;
-      case "PageUp":
-      case "PageDown":
-        event.preventDefault();
-        event.stopPropagation();
-        moveTo(pagedDate(date, event.key === "PageUp" ? -1 : 1, event.shiftKey ? "year" : "month"));
-        return;
+      case "Home": next = date.date(Math.max(1, date.date() - date.day())); break;
+      case "End": next = date.date(Math.min(date.daysInMonth(), date.date() + 6 - date.day())); break;
+      case "PageUp": next = date.subtract(1, event.shiftKey ? "year" : "month"); break;
+      case "PageDown": next = date.add(1, event.shiftKey ? "year" : "month"); break;
       default: return;
     }
     event.preventDefault();
     event.stopPropagation();
-    if (!next.isBefore(gridStart, "day") && !next.isAfter(gridEnd, "day")) setDateFocus(next);
+    if (event.key.startsWith("Arrow") && !next.isSame(visibleMonth, "month")) return;
+    moveTo(next);
   }
 
   function confirmRange(start: Dayjs, end: Dayjs | null, boundary: "시작일" | "종료일") {
@@ -186,7 +171,7 @@ function DatePicker({
     }
   }
 
-  const inRange = (date: Dayjs) => mode === "range" && Boolean(startDate && endDate && !date.isBefore(startDate, "day") && !date.isAfter(endDate, "day"));
+  const inRange = (date: Dayjs) => mode === "range" && date.isSame(visibleMonth, "month") && Boolean(startDate && endDate && !date.isBefore(startDate, "day") && !date.isAfter(endDate, "day"));
 
   return (
     <dialog ref={dlgRef} className={styles.calendarDlg} aria-labelledby={titleId}
@@ -205,15 +190,15 @@ function DatePicker({
       <Heading id={titleId} className={styles.calendarDlgHeader}>{title}</Heading>
       <p className={styles.keyboardHelp}>
         좌우 화살표로 하루씩, 위아래 화살표로 한 주씩 표시된 날짜 안에서 이동<br />
-        Home은 주의 첫날, End는 마지막 날로 이동<br />
+        Home은 해당 줄의 첫 날짜, End는 마지막 날짜로 이동<br />
         Enter 또는 Space로 선택, ESC로 닫기
       </p>
       <div className={styles.calendar}>
         <div className={styles.calendarHeader}>
           <div className={styles.calendarPagination}>
             <div id={monthId} className={styles.calendarTitle} aria-live="polite" aria-atomic="true">{monthFormatter.format(visibleMonth.toDate())}</div>
-            <button type="button" className={styles.pageFlipper} aria-label="이전 달" onClick={() => moveTo(pagedDate(activeDate, -1, "month"), false)}><FaChevronLeft aria-hidden="true" /></button>
-            <button type="button" className={styles.pageFlipper} aria-label="다음 달" onClick={() => moveTo(pagedDate(activeDate, 1, "month"), false)}><FaChevronRight aria-hidden="true" /></button>
+            <button type="button" className={styles.pageFlipper} aria-label="이전 달" onClick={() => moveTo(activeDate.subtract(1, "month"), false)}><FaChevronLeft aria-hidden="true" /></button>
+            <button type="button" className={styles.pageFlipper} aria-label="다음 달" onClick={() => moveTo(activeDate.add(1, "month"), false)}><FaChevronRight aria-hidden="true" /></button>
           </div>
           {mode === "range" && <div className={styles.rangeSelectorWrap}>
             <button type="button" className={styles.rangeSelector} aria-pressed={selectionType === "startDate"}
@@ -238,6 +223,7 @@ function DatePicker({
               {Array.from({ length: 7 }, (_, column) => {
                 const date = gridStart.add(week * 7 + column, "day");
                 const key = date.format("YYYY-MM-DD");
+                if (!date.isSame(visibleMonth, "month")) return <div key={key} aria-hidden="true" />;
                 const buttonId = `${monthId}-${key}`;
                 const disabled = date.isBefore(minimumDate, "day") || date.isAfter(maximumDate, "day");
                 const endpoint = date.isSame(startDate, "day") || date.isSame(endDate, "day");
@@ -259,7 +245,7 @@ function DatePicker({
                   <button type="button" id={buttonId} data-date={key} ref={key === activeKey ? activeButtonRef : undefined} tabIndex={key === activeKey ? 0 : -1}
                     aria-label={dateLabel} aria-labelledby={`${buttonId} ${weekdayIds[column]}`}
                     aria-disabled={disabled} aria-current={date.isSame(dayjs(), "day") ? "date" : undefined}
-                    className={cx({ outDate: !date.isSame(visibleMonth, "month") || disabled, startDate: date.isSame(startDate, "day"), endDate: date.isSame(endDate, "day") })}
+                    className={cx({ outDate: disabled, startDate: date.isSame(startDate, "day"), endDate: date.isSame(endDate, "day") })}
                     onKeyDown={event => moveWithKeyboard(event, date)} onClick={() => selectDate(date)}>
                     <span className={cx("date", { selected: endpoint })}>{date.date()}</span>
                   </button>
