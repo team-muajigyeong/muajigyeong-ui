@@ -117,7 +117,7 @@
   min-width: 0;
 }
 .rangeSelector {
-  border: solid 0.1em transparent;
+  border: 1px solid currentColor;
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -152,14 +152,9 @@
   outline: auto;
   outline-offset: 0.1em;
 }
-.rangeSelector[aria-pressed="true"] {
-  border: solid 0.1em var(--coral-500);
-}
-.rangeSelector[aria-pressed="true"] {
-  background-color: light-dark(
-    color-mix(in srgb, var(--coral-500) 12%, var(--sand-100)),
-    color-mix(in srgb, var(--coral-500) 12%, var(--sand-800))
-  );
+.rangeSelector:disabled {
+  opacity: .6;
+  cursor: default;
 }
 .selectionHint {
   margin: 0;
@@ -174,6 +169,18 @@
 /* calendar body */
 .dateNavigation {
   align-self: stretch;
+}
+.dateNavigation:focus-within .dateGrid {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .dateGrid {
   display: grid;

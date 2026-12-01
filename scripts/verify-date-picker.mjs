@@ -11,6 +11,10 @@ export async function verifyDatePicker(page, base) {
   await story('default');
   await open();
   const navigation = dialog().getByRole('application', { name: '날짜 탐색', exact: true });
+  const entryMessage = dialog().locator('span[aria-live="polite"]');
+  const entryText = '날짜 선택 영역에 들어왔습니다.';
+  assert.equal(await entryMessage.textContent(), entryText);
+  const initialMessage = await entryMessage.evaluateHandle(el => el.firstChild);
   assert.equal(await navigation.getByRole('grid').count(), 1);
   const headers = navigation.getByRole('columnheader');
   for (let column = 0; column < 7; column++) {
@@ -24,6 +28,7 @@ export async function verifyDatePicker(page, base) {
   assert.equal(await day(15).evaluate(el => el === document.activeElement), true, 'open focuses selected date');
   assert.equal(await dialog().locator('[role="gridcell"] button[tabindex="0"]').count(), 1);
   await day(15).press('ArrowRight'); assert.equal(await day(16).evaluate(el => el === document.activeElement), true);
+  assert.equal(await entryMessage.evaluate((el, original) => el.firstChild === original, initialMessage), true);
   await page.keyboard.press('ArrowDown'); assert.equal(await day(23).evaluate(el => el === document.activeElement), true);
   await page.keyboard.press('ArrowLeft'); assert.equal(await day(22).evaluate(el => el === document.activeElement), true);
   await page.keyboard.press('ArrowUp'); assert.equal(await day(15).evaluate(el => el === document.activeElement), true);
@@ -72,6 +77,10 @@ export async function verifyDatePicker(page, base) {
   await page.keyboard.press('Tab');
   assert.equal(await dialog().getByRole('button', { name:'날짜 선택 닫기', exact:true }).evaluate(el => el === document.activeElement), true, 'Tab exits the date grid in one step');
   assert.equal(await navigation.locator(':focus').count(), 0);
+  assert.equal(await entryMessage.textContent(), '');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await entryMessage.textContent(), entryText);
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   assert.equal(await dialog().getByRole('button', { name:'이전 달', exact:true }).evaluate(el => el === document.activeElement), true, 'Tab stays inside dialog');
   await page.keyboard.press('Shift+Tab');
@@ -109,13 +118,18 @@ export async function verifyDatePicker(page, base) {
   assert.equal(await feedback.innerText(), completed);
   assert.equal(await day(20, 10, '시작일').count(), 1);
   assert.equal(await day(25, 10, '종료일').count(), 1);
-  await dialog().getByRole('button', { name: /시작 날짜:/ }).click();
+  const startAction = dialog().getByRole('button', { name: /^시작일 변경/ });
+  assert.equal(await startAction.getAttribute('aria-pressed'), null);
+  await startAction.press('Enter');
+  assert.equal(await day(20, 10, '시작일').evaluate(el => el === document.activeElement), true);
+  await result('2026-10-20 / 2026-10-25');
   await day(18).click(); await result('2026-10-18 / 2026-10-25');
-  await dialog().getByRole('button', { name: /종료 날짜:/ }).click();
+  await dialog().getByRole('button', { name: /^종료일 변경/ }).click();
+  assert.equal(await day(25, 10, '종료일').evaluate(el => el === document.activeElement), true);
   await day(27).click(); await result('2026-10-18 / 2026-10-27');
   await story('end-date'); await open();
   assert.equal(await day(19, 10, '종료일').evaluate(el => el === document.activeElement), true, 'end-date opener focuses current end');
-  assert.equal(await dialog().getByRole('button', { name: /종료 날짜:/ }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await dialog().getByRole('button', { name: /^종료일 변경/ }).getAttribute('aria-pressed'), null);
   await day(21).click(); await result('2026-10-15 / 2026-10-21');
   await story('start-date'); await open();
   assert.equal(await day(15, 10, '시작일').evaluate(el => el === document.activeElement), true, 'start-date opener focuses current start');
@@ -136,9 +150,14 @@ export async function verifyDatePicker(page, base) {
   await page.evaluate(() => document.documentElement.style.fontSize = '');
   await page.setViewportSize({ width: 1000, height: 800 });
   await story('empty-range'); await open();
+  assert.equal(await dialog().getByRole('button', { name: /^종료일 선택/ }).isDisabled(), true);
+  await dialog().getByRole('button', { name: /^시작일 선택/ }).press('Enter');
+  assert.equal(await navigation.locator('[data-date]:focus').count(), 1);
   await result('미선택 / 미선택');
   const buttons = dialog().locator('[role="gridcell"] button[aria-disabled="false"]');
-  await buttons.nth(5).click(); await buttons.nth(8).click();
+  await buttons.nth(5).click();
+  assert.equal(await dialog().getByRole('button', { name: /^종료일 선택/ }).isEnabled(), true);
+  await buttons.nth(8).click();
   assert.doesNotMatch(await page.locator('output').innerText(), /미선택/);
   await story('internal-selection'); await open();
   await dialog().locator('[role="gridcell"] button[aria-disabled="false"]').first().click();

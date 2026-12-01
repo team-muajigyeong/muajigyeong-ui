@@ -62,10 +62,12 @@ function DatePicker({
   const [opened, setOpen] = modalController ?? internalController;
   const [activeDate, setActiveDate] = useState(() => startDate ?? dayjs());
   const [selectionFeedback, setSelectionFeedback] = useState("");
+  const [inDateGrid, setInDateGrid] = useState(false);
   const [selectionType, setSelectionType] = useState<"startDate" | "endDate" | null>(
     startDate && endDate ? null : startDate ? "endDate" : "startDate",
   );
   const dlgRef = useRef<HTMLDialogElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const activeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const pendingFocus = useRef<string | null>(null);
@@ -175,9 +177,11 @@ function DatePicker({
 
   return (
     <dialog ref={dlgRef} className={styles.calendarDlg} aria-labelledby={titleId}
+      onFocusCapture={event => setInDateGrid(gridRef.current?.contains(event.target) ?? false)}
       onCancel={event => { if (event.target !== event.currentTarget) return; event.preventDefault(); setOpen(false); }}
       onClose={event => {
         if (event.target !== event.currentTarget || event.currentTarget.open) return;
+        setInDateGrid(false);
         setOpen(false);
         for (const target of [returnFocusRef?.current, previousFocusRef.current]) {
           if (!target?.isConnected || target.matches(":disabled") || target.closest('[hidden], [inert], [aria-hidden="true"], dialog:not([open])')
@@ -201,20 +205,21 @@ function DatePicker({
             <button type="button" className={styles.pageFlipper} aria-label="다음 달" onClick={() => moveTo(activeDate.add(1, "month"), false)}><FaChevronRight aria-hidden="true" /></button>
           </div>
           {mode === "range" && <div className={styles.rangeSelectorWrap}>
-            <button type="button" className={styles.rangeSelector} aria-pressed={selectionType === "startDate"}
+            <button type="button" className={styles.rangeSelector}
               onClick={() => { setSelectionFeedback(""); setSelectionType("startDate"); moveTo(startDate ?? activeDate); }}>
-              시작 날짜:<span className={styles.dateValue}>{startDate ? dateFormatter.format(startDate.toDate()) : "선택 안 됨"}</span>
+              {startDate ? "시작일 변경" : "시작일 선택"}<span className={styles.dateValue}>{startDate ? dateFormatter.format(startDate.toDate()) : "미선택"}</span>
             </button>
-            <button type="button" className={styles.rangeSelector} aria-pressed={selectionType === "endDate"}
+            <button type="button" className={styles.rangeSelector} disabled={!startDate}
               onClick={() => { setSelectionFeedback(""); setSelectionType("endDate"); moveTo(endDate ?? activeDate); }}>
-              종료 날짜:<span className={styles.dateValue}>{endDate ? dateFormatter.format(endDate.toDate()) : "선택 안 됨"}</span>
+              {endDate ? "종료일 변경" : "종료일 선택"}<span className={styles.dateValue}>{endDate ? dateFormatter.format(endDate.toDate()) : "미선택"}</span>
             </button>
           </div>}
         </div>
         {mode === "range" && <p className={styles.selectionHint} role="status" aria-atomic="true">
-          {selectionFeedback || (selectionType === "startDate" ? "시작 날짜를 선택하세요" : selectionType === "endDate" ? "종료 날짜를 선택하세요" : "날짜를 선택하면 새 범위를 시작합니다. 수정하려면 위의 날짜를 누르세요")}
+          {selectionFeedback || (selectionType === "startDate" ? "시작일을 선택하세요." : selectionType === "endDate" ? "종료일을 선택하세요." : "날짜를 선택하면 새 기간을 시작합니다.")}
         </p>}
-        <div role="application" aria-label="날짜 탐색" className={styles.dateNavigation}>
+        <span className={styles.visuallyHidden} aria-live="polite" aria-atomic="true">{inDateGrid ? "날짜 선택 영역에 들어왔습니다." : ""}</span>
+        <div ref={gridRef} role="application" aria-label="날짜 탐색" className={styles.dateNavigation}>
           <div className={styles.dateGrid} role="grid" aria-labelledby={monthId} aria-multiselectable={mode === "range" || undefined}>
             <div className={cx("row", "headers")} role="row">
               {weekdays.map((day, column) => <div key={day} id={weekdayIds[column]} className={styles.dateCell} role="columnheader" aria-label={`${day}요일`}>{day}</div>)}
