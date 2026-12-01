@@ -9,7 +9,7 @@ const cx = classNames.bind(styles);
 export type CheckChipProps = {
   /** 화면과 보조 기술에 제공하는 필드 이름. */
   label: string;
-  /** 입력 요소에 연결할 추가 설명. */
+  /** 항목 이름 아래에 표시할 추가 설명. */
   description?: string;
   /** 부모에서 제어하는 선택 상태. */
   checked: boolean;
@@ -29,12 +29,11 @@ export default function CheckChip({ label, description, checked, onChange }: Che
         type="checkbox"
         checked={checked}
         aria-labelledby={`${id}-label`}
-        aria-describedby={description ? `${id}-description` : undefined}
         onChange={(event) => onChange(event.target.checked)}
       />
       <span className={styles.text}>
         <span id={`${id}-label`} className={styles.label}>{label}</span>
-        {description ? <span id={`${id}-description`} className={styles.description}>{description}</span> : null}
+        {description ? <span className={styles.description}>{description}</span> : null}
       </span>
     </label>
   );

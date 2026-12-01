@@ -11,7 +11,7 @@ const meta = {
       table: { type: { summary: "string" } },
     },
     "description": {
-      description: "입력 요소에 연결할 추가 설명.",
+      description: "항목 이름 아래에 표시할 추가 설명.",
       control: "text",
       table: { type: { summary: "string | undefined" } },
     },

@@ -139,9 +139,9 @@ export const ExternalLabel: Story = {
       <label htmlFor={id}>
         <Checkbox id={id} checked={checked}
           onChange={value => setChecked(typeof value === "boolean" ? value : value.currentTarget.checked)}
-          aria-labelledby={id + "-title"} aria-describedby={id + "-description"} />
+          aria-labelledby={id + "-title"} />
         <span id={id + "-title"}><strong>서비스 소식 이메일</strong></span>
-        <small id={id + "-description"}>새 기능과 주요 서비스 소식을 받습니다.</small>
+        <small>새 기능과 주요 서비스 소식을 받습니다.</small>
       </label>
     );
   },

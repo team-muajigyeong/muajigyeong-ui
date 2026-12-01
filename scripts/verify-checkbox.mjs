@@ -15,7 +15,8 @@ export async function verifyCheckbox(page, base) {
   await checkbox.waitFor();
   assert.equal(await checkbox.getAttribute("aria-label"), null);
   assert.ok(await checkbox.getAttribute("aria-labelledby"));
-  assert.ok(await checkbox.getAttribute("aria-describedby"));
+  assert.equal(await checkbox.getAttribute("aria-describedby"), null);
+  await page.getByText("새 기능과 주요 서비스 소식을 받습니다.", { exact: true }).waitFor();
   await page.getByText("서비스 소식 이메일", { exact: true }).click();
   assert.equal(await checkbox.isChecked(), true);
   await checkbox.focus();
