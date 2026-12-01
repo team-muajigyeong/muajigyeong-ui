@@ -5,12 +5,20 @@ export async function verifyDatePicker(page, base) {
   const story = id => page.goto(base + '?id=ui-datepicker--' + id + '&viewMode=story');
   const open = () => page.getByRole('button', { name: '날짜 선택 열기', exact: true }).click();
   const dialog = () => page.getByRole('dialog', { name: '날짜 선택', exact: true });
-  const day = (n, month = 10) => dialog().getByRole('button', { name: Intl.DateTimeFormat('ko', { year:'numeric', day:'2-digit', weekday:'short', month:'2-digit' }).format(new Date(2026, month - 1, n)), exact: true });
+  const fullDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full' });
+  const day = (n, month = 10) => dialog().getByRole('button', { name: fullDate.format(new Date(2026, month - 1, n)), exact: true });
   const result = text => page.waitForFunction(expected => document.querySelector('output')?.textContent === expected, text);
   await story('default');
   await open();
   const navigation = dialog().getByRole('application', { name: '날짜 탐색', exact: true });
   assert.equal(await navigation.getByRole('grid').count(), 1);
+  const headers = navigation.getByRole('columnheader');
+  for (let column = 0; column < 7; column++) {
+    const button = day(11 + column);
+    const headerId = await headers.nth(column).getAttribute('id');
+    assert.ok(headerId);
+    assert.ok((await button.getAttribute('aria-labelledby')).split(/\s+/).includes(headerId));
+  }
   assert.equal(await navigation.locator('button:not([data-date]), [tabindex="0"]:not([data-date])').count(), 0);
   assert.equal(await navigation.locator('[data-date]:focus').count(), 1);
   assert.equal(await day(15).evaluate(el => el === document.activeElement), true, 'open focuses selected date');

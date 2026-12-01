@@ -68,6 +68,7 @@ function DatePicker({
   const pendingFocus = useRef<string | null>(null);
   const titleId = useId();
   const monthId = useId();
+  const weekdayIds = weekdays.map(day => `${monthId}-${day}`);
   const Heading = `h${headingLevel}` as const;
   const startKey = startDate?.format("YYYY-MM-DD") ?? "";
   const endKey = endDate?.format("YYYY-MM-DD") ?? "";
@@ -202,12 +203,13 @@ function DatePicker({
         <div role="application" aria-label="날짜 탐색" className={styles.dateNavigation}>
           <div className={styles.dateGrid} role="grid" aria-labelledby={monthId} aria-multiselectable={mode === "range" || undefined}>
             <div className={cx("row", "headers")} role="row">
-              {weekdays.map(day => <div key={day} className={styles.dateCell} role="columnheader" aria-label={`${day}요일`}>{day}</div>)}
+              {weekdays.map((day, column) => <div key={day} id={weekdayIds[column]} className={styles.dateCell} role="columnheader" aria-label={`${day}요일`}>{day}</div>)}
             </div>
             {Array.from({ length: weekCount }, (_, week) => <div key={week} className={styles.row} role="row">
               {Array.from({ length: 7 }, (_, column) => {
                 const date = gridStart.add(week * 7 + column, "day");
                 const key = date.format("YYYY-MM-DD");
+                const buttonId = `${monthId}-${key}`;
                 const disabled = date.isBefore(minimumDate, "day") || date.isAfter(maximumDate, "day");
                 const endpoint = date.isSame(startDate, "day") || date.isSame(endDate, "day");
                 const selected = inRange(date);
@@ -218,8 +220,9 @@ function DatePicker({
                 return <div key={key} role="gridcell" aria-colindex={column + 1} aria-selected={endpoint || selected}
                   className={cx("dateCell", { inRange: selected, roundTopLeft: selected && !left && !above, roundTopRight: selected && !right && !above,
                     roundBottomLeft: selected && !left && !below, roundBottomRight: selected && !right && !below })}>
-                  <button type="button" data-date={key} ref={key === activeKey ? activeButtonRef : undefined} tabIndex={key === activeKey ? 0 : -1}
-                    aria-label={dateFormatter.format(date.toDate())} aria-disabled={disabled} aria-current={date.isSame(dayjs(), "day") ? "date" : undefined}
+                  <button type="button" id={buttonId} data-date={key} ref={key === activeKey ? activeButtonRef : undefined} tabIndex={key === activeKey ? 0 : -1}
+                    aria-label={date.format("YYYY년 M월 D일")} aria-labelledby={`${buttonId} ${weekdayIds[column]}`}
+                    aria-disabled={disabled} aria-current={date.isSame(dayjs(), "day") ? "date" : undefined}
                     className={cx({ outDate: !date.isSame(activeDate, "month") || disabled, startDate: date.isSame(startDate, "day"), endDate: date.isSame(endDate, "day") })}
                     onKeyDown={event => moveWithKeyboard(event, date)} onClick={() => selectDate(date)}>
                     <span className={cx("date", { selected: endpoint })}>{date.date()}</span>
