@@ -6,7 +6,7 @@ export async function verifyDatePicker(page, base) {
   const open = () => page.getByRole('button', { name: '날짜 선택 열기', exact: true }).click();
   const dialog = () => page.getByRole('dialog', { name: '날짜 선택', exact: true });
   const fullDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full' });
-  const day = (n, month = 10) => dialog().getByRole('button', { name: fullDate.format(new Date(2026, month - 1, n)), exact: true });
+  const day = (n, month = 10, prefix = '') => dialog().getByRole('button', { name: (prefix ? prefix + ', ' : '') + fullDate.format(new Date(2026, month - 1, n)), exact: true });
   const result = text => page.waitForFunction(expected => document.querySelector('output')?.textContent === expected, text);
   await story('default');
   await open();
@@ -68,20 +68,30 @@ export async function verifyDatePicker(page, base) {
   await day(20).click(); await result('2026-10-20 / 2026-10-20');
   await story('range'); await open();
   await day(22).click(); await result('2026-10-22 / 미선택');
+  const feedback = dialog().getByRole('status');
+  assert.match(await feedback.innerText(), /22일 목요일, 시작일로 선택했습니다. 종료일을 선택하세요/);
   await day(20).click(); await result('2026-10-20 / 미선택');
   await day(25).click(); await result('2026-10-20 / 2026-10-25');
+  const completed = await feedback.innerText();
+  assert.match(completed, /25일 일요일, 종료일로 선택했습니다.*총 6일/);
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await day(24, 10, '선택한 기간').evaluate(el => el === document.activeElement), true);
+  assert.equal(await feedback.innerText(), completed);
+  assert.equal(await day(20, 10, '시작일').count(), 1);
+  assert.equal(await day(25, 10, '종료일').count(), 1);
   await dialog().getByRole('button', { name: /시작 날짜:/ }).click();
   await day(18).click(); await result('2026-10-18 / 2026-10-25');
   await dialog().getByRole('button', { name: /종료 날짜:/ }).click();
   await day(27).click(); await result('2026-10-18 / 2026-10-27');
   await story('end-date'); await open();
-  assert.equal(await day(19).evaluate(el => el === document.activeElement), true, 'end-date opener focuses current end');
+  assert.equal(await day(19, 10, '종료일').evaluate(el => el === document.activeElement), true, 'end-date opener focuses current end');
   assert.equal(await dialog().getByRole('button', { name: /종료 날짜:/ }).getAttribute('aria-pressed'), 'true');
   await day(21).click(); await result('2026-10-15 / 2026-10-21');
   await story('start-date'); await open();
-  assert.equal(await day(15).evaluate(el => el === document.activeElement), true, 'start-date opener focuses current start');
+  assert.equal(await day(15, 10, '시작일').evaluate(el => el === document.activeElement), true, 'start-date opener focuses current start');
   await day(13).click(); await result('2026-10-13 / 2026-10-19');
-  await day(27).click(); await day(27).click();
+  await day(27).click(); await day(27, 10, '시작일').click();
+  assert.match(await feedback.innerText(), /총 1일/);
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     for (const font of ['100%', '200%']) {
@@ -90,7 +100,7 @@ export async function verifyDatePicker(page, base) {
         const box = el.getBoundingClientRect();
         return box.left >= 0 && box.right <= innerWidth + 1 && el.scrollWidth <= el.clientWidth + 1;
       }), true, `calendar fits viewport at ${width}px / ${font}`);
-      assert.equal(await day(27).evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, 'large date text is not clipped');
+      assert.equal(await day(27, 10, '시작일이자 종료일').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, 'large date text is not clipped');
     }
   }
   await page.evaluate(() => document.documentElement.style.fontSize = '');

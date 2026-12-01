@@ -27,6 +27,8 @@ export type DatePickerProps = {
   modalController?: [boolean, (value: boolean) => void];
   /** 하루 또는 양 끝 날짜를 포함한 기간 선택. 기본값은 date입니다. */
   mode?: "range" | "date";
+  /** 기간 안쪽 날짜의 접근성 이름에 사용할 용도. 기본값은 "기간"입니다. */
+  rangeLabel?: string;
   /** 기간 달력을 열 때 수정할 날짜. 시작일이 없으면 먼저 시작일을 선택합니다. 생략하면 자동으로 정합니다. */
   initialRangeBoundary?: "start" | "end";
   /** 대화상자 제목. 기본값은 날짜 선택입니다. */
@@ -52,13 +54,14 @@ export const useDatePickerSelection = ([start, end]: DateRange) => {
 /** 브라우저 기본 대화상자에서 날짜를 선택합니다. 선택은 즉시 반영되며 닫기는 선택을 취소하지 않습니다. */
 function DatePicker({
   minimumDate = dayjs("1900-01-01"), maximumDate = dayjs(), mode = "date",
-  modalController, dateHandler, title = "날짜 선택", headingLevel = 2, returnFocusRef, initialRangeBoundary,
+  modalController, dateHandler, title = "날짜 선택", headingLevel = 2, rangeLabel = "기간", returnFocusRef, initialRangeBoundary,
 }: DatePickerProps) {
   const internalSelection = useDatePickerSelection([dayjs(), dayjs()]);
   const { startDate, endDate, setSelection } = dateHandler ?? internalSelection;
   const internalController = useState(false);
   const [opened, setOpen] = modalController ?? internalController;
   const [activeDate, setActiveDate] = useState(() => startDate ?? dayjs());
+  const [selectionFeedback, setSelectionFeedback] = useState("");
   const [selectionType, setSelectionType] = useState<"startDate" | "endDate" | null>(
     startDate && endDate ? null : startDate ? "endDate" : "startDate",
   );
@@ -89,6 +92,7 @@ function DatePicker({
       if (initial.isBefore(dayjs(minKey), "day")) initial = dayjs(minKey);
       if (initial.isAfter(dayjs(maxKey), "day")) initial = dayjs(maxKey);
       pendingFocus.current = initial.format("YYYY-MM-DD");
+      setSelectionFeedback("");
       setActiveDate(initial);
       setSelectionType(boundary === "start" ? "startDate" : boundary === "end" ? (startKey ? "endDate" : "startDate") : startKey && endKey ? null : startKey ? "endDate" : "startDate");
       dialog.showModal();
@@ -134,6 +138,17 @@ function DatePicker({
     moveTo(next);
   }
 
+  function confirmRange(start: Dayjs, end: Dayjs | null, boundary: "시작일" | "종료일") {
+    setSelection([start, end]);
+    setSelectionType(end ? null : "endDate");
+    const chosen = boundary === "종료일" && end ? end : start;
+    const confirmation = `${chosen.format("YYYY년 M월 D일")} ${weekdays[chosen.day()]}요일, ${boundary}로 선택했습니다.`;
+    const summary = end
+      ? `선택한 기간은 ${start.format("YYYY년 M월 D일")}부터 ${end.format("YYYY년 M월 D일")}까지, 총 ${end.startOf("day").diff(start.startOf("day"), "day") + 1}일입니다.`
+      : "종료일을 선택하세요.";
+    setSelectionFeedback(`${confirmation} ${summary}`);
+  }
+
   function selectDate(date: Dayjs) {
     if (date.isBefore(minimumDate, "day") || date.isAfter(maximumDate, "day")) return;
     moveTo(date);
@@ -143,14 +158,11 @@ function DatePicker({
     }
     if (selectionType === "startDate" || selectionType === null) {
       const retainedEnd = selectionType === "startDate" && endDate && !date.isAfter(endDate, "day") ? endDate : null;
-      setSelection([date, retainedEnd]);
-      setSelectionType(retainedEnd ? null : "endDate");
+      confirmRange(date, retainedEnd, "시작일");
     } else if (!startDate || date.isBefore(startDate, "day")) {
-      setSelection([date, null]);
-      setSelectionType("endDate");
+      confirmRange(date, null, "시작일");
     } else {
-      setSelection([startDate, date]);
-      setSelectionType(null);
+      confirmRange(startDate, date, "종료일");
     }
   }
 
@@ -188,17 +200,17 @@ function DatePicker({
           </div>
           {mode === "range" && <div className={styles.rangeSelectorWrap}>
             <button type="button" className={styles.rangeSelector} aria-pressed={selectionType === "startDate"}
-              onClick={() => { setSelectionType("startDate"); moveTo(startDate ?? activeDate); }}>
+              onClick={() => { setSelectionFeedback(""); setSelectionType("startDate"); moveTo(startDate ?? activeDate); }}>
               시작 날짜:<span className={styles.dateValue}>{startDate ? dateFormatter.format(startDate.toDate()) : "선택 안 됨"}</span>
             </button>
             <button type="button" className={styles.rangeSelector} aria-pressed={selectionType === "endDate"}
-              onClick={() => { setSelectionType("endDate"); moveTo(endDate ?? activeDate); }}>
+              onClick={() => { setSelectionFeedback(""); setSelectionType("endDate"); moveTo(endDate ?? activeDate); }}>
               종료 날짜:<span className={styles.dateValue}>{endDate ? dateFormatter.format(endDate.toDate()) : "선택 안 됨"}</span>
             </button>
           </div>}
         </div>
-        {mode === "range" && <p className={styles.selectionHint} role="status">
-          {selectionType === "startDate" ? "시작 날짜를 선택하세요" : selectionType === "endDate" ? "종료 날짜를 선택하세요" : "날짜를 선택하면 새 범위를 시작합니다. 수정하려면 위의 날짜를 누르세요"}
+        {mode === "range" && <p className={styles.selectionHint} role="status" aria-atomic="true">
+          {selectionFeedback || (selectionType === "startDate" ? "시작 날짜를 선택하세요" : selectionType === "endDate" ? "종료 날짜를 선택하세요" : "날짜를 선택하면 새 범위를 시작합니다. 수정하려면 위의 날짜를 누르세요")}
         </p>}
         <div role="application" aria-label="날짜 탐색" className={styles.dateNavigation}>
           <div className={styles.dateGrid} role="grid" aria-labelledby={monthId} aria-multiselectable={mode === "range" || undefined}>
@@ -213,6 +225,13 @@ function DatePicker({
                 const disabled = date.isBefore(minimumDate, "day") || date.isAfter(maximumDate, "day");
                 const endpoint = date.isSame(startDate, "day") || date.isSame(endDate, "day");
                 const selected = inRange(date);
+                let dateLabel = date.format("YYYY년 M월 D일");
+                if (mode === "range") {
+                  if (key === startKey && key === endKey) dateLabel = `시작일이자 종료일, ${dateLabel}`;
+                  else if (key === startKey) dateLabel = `시작일, ${dateLabel}`;
+                  else if (key === endKey) dateLabel = `종료일, ${dateLabel}`;
+                  else if (selected) dateLabel = `선택한 ${rangeLabel}, ${dateLabel}`;
+                }
                 const left = column > 0 && inRange(date.subtract(1, "day"));
                 const right = column < 6 && inRange(date.add(1, "day"));
                 const above = week > 0 && inRange(date.subtract(7, "day"));
@@ -221,7 +240,7 @@ function DatePicker({
                   className={cx("dateCell", { inRange: selected, roundTopLeft: selected && !left && !above, roundTopRight: selected && !right && !above,
                     roundBottomLeft: selected && !left && !below, roundBottomRight: selected && !right && !below })}>
                   <button type="button" id={buttonId} data-date={key} ref={key === activeKey ? activeButtonRef : undefined} tabIndex={key === activeKey ? 0 : -1}
-                    aria-label={date.format("YYYY년 M월 D일")} aria-labelledby={`${buttonId} ${weekdayIds[column]}`}
+                    aria-label={dateLabel} aria-labelledby={`${buttonId} ${weekdayIds[column]}`}
                     aria-disabled={disabled} aria-current={date.isSame(dayjs(), "day") ? "date" : undefined}
                     className={cx({ outDate: !date.isSame(activeDate, "month") || disabled, startDate: date.isSame(startDate, "day"), endDate: date.isSame(endDate, "day") })}
                     onKeyDown={event => moveWithKeyboard(event, date)} onClick={() => selectDate(date)}>
