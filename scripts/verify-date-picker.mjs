@@ -138,6 +138,9 @@ export async function verifyDatePicker(page, base) {
   assert.match(await feedback.innerText(), /총 1일/);
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
+    assert.equal(await dialog().getByText(/^좌우 화살표로 하루씩/).isVisible(), false);
+    assert.doesNotMatch(await dialog().ariaSnapshot(), /좌우 화살표|Home은|ESC로 닫기/);
+    assert.equal(await entryMessage.textContent(), entryText);
     for (const font of ['100%', '200%']) {
       await page.evaluate(value => document.documentElement.style.fontSize = value, font);
       assert.equal(await dialog().evaluate(el => {
@@ -149,6 +152,20 @@ export async function verifyDatePicker(page, base) {
   }
   await page.evaluate(() => document.documentElement.style.fontSize = '');
   await page.setViewportSize({ width: 1000, height: 800 });
+  assert.equal(await dialog().getByText(/^좌우 화살표로 하루씩/).isVisible(), true);
+  assert.match(await dialog().ariaSnapshot(), /좌우 화살표/);
+  const touchPage = await page.context().browser().newPage({ hasTouch: true, viewport: { width: 1024, height: 768 } });
+  try {
+    await touchPage.goto(base + '?id=ui-datepicker--default&viewMode=story');
+    await touchPage.getByRole('button', { name: '날짜 선택 열기', exact: true }).tap();
+    const touchDialog = touchPage.getByRole('dialog', { name: '날짜 선택', exact: true });
+    await touchDialog.waitFor();
+    assert.equal(await touchDialog.getByText(/^좌우 화살표로 하루씩/).isVisible(), false);
+    assert.doesNotMatch(await touchDialog.ariaSnapshot(), /좌우 화살표|Home은|ESC로 닫기/);
+    assert.equal(await touchDialog.getByRole('grid').count(), 1);
+  } finally {
+    await touchPage.close();
+  }
   await story('empty-range'); await open();
   assert.equal(await dialog().getByRole('button', { name: /^종료일 선택/ }).isDisabled(), true);
   await dialog().getByRole('button', { name: /^시작일 선택/ }).press('Enter');
